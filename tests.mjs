@@ -286,3 +286,33 @@ test('worker installs under a repository path and serves offline without interce
   ])
     assert.ok((await get(f)).length > 500, f)
 })
+import { classify, nativeResponse } from './inference.mjs'
+test('neural coach handles new phrasings, abstains on unknown text and defers to explicit boundaries', () => {
+  const cases = [
+    ['I work remotely. How can I find a girlfriend?', 'meeting'],
+    ['I am nervous before asking people out.', 'confidence'],
+    ['My partner and I keep having the same fight.', 'conflict'],
+    ['They ghosted me after a week of chatting', 'silence'],
+    ['How do I ask her to grab coffee?', 'invite'],
+    ['My girlfriend and I are drifting apart.', 'connection'],
+    ['We are in different time zones now. How do we stay close?', 'distance'],
+    ['How should I apologize to my partner for being late?', 'repair'],
+  ]
+  for (const [q, intent] of cases) assert.equal(classify(q)?.intent, intent, q)
+  assert.equal(classify('zqxvzz'), null)
+  assert.equal(advise('They blocked me. How do I ask them out?').lesson, 3)
+  assert.equal(advise("They haven't responded since Friday. Should I send a second text?").lesson, 1)
+})
+test('optional browser writing assistant closes its session after a response', async () => {
+  let closed = false
+  const api = {
+    create: async () => ({
+      prompt: async () => 'Try asking one short question.',
+      destroy() {
+        closed = true
+      },
+    }),
+  }
+  assert.equal(await nativeResponse(api, 'help', { body: 'Listen.' }), 'Try asking one short question.')
+  assert.equal(closed, true)
+})

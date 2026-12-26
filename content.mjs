@@ -333,7 +333,7 @@ export const battleIds = (seed) =>
     [13, 11, 4],
   ][Math.abs(seed) % 5]
 export const randomBattle = () => battleIds(Math.floor(Math.random() * 5))
-export const modes = ['Rizz Test', 'Rizz Battle', 'Simulator', 'Coach']
+export const modes = ['Rizz Test', 'Rizz Battle', 'Simulator', 'AI Coach']
 export const descriptions = [
   'Get scored on five real-life scenarios.',
   'Challenge friends in three rounds.',

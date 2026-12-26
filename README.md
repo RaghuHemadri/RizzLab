@@ -15,7 +15,7 @@ This is an installable progressive web app (PWA). It needs HTTPS or localhost fo
 
 ## Play
 
-A daily prompt rotates at midnight UTC. Rizz Test scores five written replies. Simulator gives up to three turns per scene, with scripted responses on device. Coach matches a question to an on-device guide or helps think through timing. Six Academy lessons have examples, real-world practice ideas and a matching scene.
+A daily prompt rotates at midnight UTC. Rizz Test scores five written replies. Simulator gives up to three turns per scene, with scripted responses on device. AI Coach matches a question to an on-device guide or helps think through timing. Six Academy lessons have examples, real-world practice ideas and a matching scene.
 
 In **Battle**, pass one phone between 2–6 friends or send someone a link. Both sides play the same three prompts. A link contains the prompt set and score, so friendly link challenges use the honor system. The recipient can share the result back. The sender does not get a notification. On a shared phone, only the first player's score is recorded.
 
@@ -39,6 +39,12 @@ npm start
 Open [127.0.0.1 on port 3000](http://127.0.0.1:3000/). Use a separate browser profile for the second player. The built-in SQLite module may print an experimental warning on some Node versions.
 
 To edit and rebuild the client, use `npm ci`, then `npm run build` and `npm test`. Keep the source files in the repository root. Styles and artwork live directly in `docs/`. The build rewrites `docs/bundle.js` and `docs/sw.js`. Run it after any client or asset edits to refresh the offline cache. Commit both generated files. To publish a fork, set GitHub **Settings → Pages → Deploy from a branch → main → /docs → Save**. No external credentials or build workflow are required.
+
+## On-device AI
+
+The default AI Coach works without an account, model download or API key. A small neural network picks one of 21 written coaching guides. It uses 1,466 text features, 48 hidden units and 8-bit weights. Feedback comes from the selected guide. The general-purpose scoring rubric is separate and deterministic.
+
+The training set is 335 original examples in [topics.mjs](topics.mjs). [train.py](train.py) reproduces the bundled model using Python, NumPy, scikit-learn 1.8 and Node. Retraining is optional. After retraining run the client build. [inference.mjs](inference.mjs) performs local inference. Clear boundary rules override the model, and low-confidence inputs prompt clarification. On compatible browsers with a local LanguageModel already installed, a separate opt-in can adapt the wording with the browser’s own generative model.
 
 ## Optional multiplayer server
 

@@ -1,3 +1,4 @@
+import { classify } from './inference.mjs'
 import { scenes, skills, lessons, dayNum } from './content.mjs'
 
 // Small, transparent example-based intent classifier. The labelled examples
@@ -8,49 +9,6 @@ const textOf = (x) =>
     .replace(/[’']/g, '')
     .replace(/(.)\1{3,}/g, '$1$1')
 const tokens = (x) => textOf(x).match(/[a-z0-9]+/g) || []
-const samples = [
-  [
-    'How do I start talking to someone at a social event',
-    'I want to meet a girlfriend where can I find someone',
-    'I am shy around strangers at a bar or party',
-    'help my opening line or dating profile',
-    'start a conversation introduce myself in person',
-  ],
-  [
-    'How do I text back to keep the conversation going',
-    'she has not texted me back all day should I double text',
-    'I am getting short dry replies left on read',
-    'matched on a dating app but our chat is boring',
-    'flirting banter over messages is hard',
-  ],
-  [
-    'how do I ask someone out on a date',
-    'should I invite my crush out for coffee or dinner',
-    'when is the right time to make a plan to meet',
-    'how do I plan our first date or second date',
-  ],
-  [
-    'she turned me down and wants to stay friends',
-    'he said no I got rejected move on',
-    'she is not interested she blocked me',
-    'my partner wants time alone and needs space',
-    'she said stop contacting her or texting her',
-  ],
-  [
-    'I hurt their feelings with a joke',
-    'my boyfriend is mad at me after our fight',
-    'how to apologize for a mistake I made',
-    'we had an argument I upset her repair the relationship',
-    'I was jealous and sent too many texts',
-  ],
-  [
-    'we are in a long distance relationship need quality time',
-    'my partner feels overwhelmed and stressed how do I listen',
-    'how can I support my boyfriend or girlfriend having a bad day',
-    'my partner and I have different needs',
-    'how to maintain a healthy relationship and communicate our needs',
-  ],
-]
 const stop = new Set(
   'i me a an had how do can we the my on in is it for their at and our her him she he to or am someone them of with about just what should'.split(
     ' ',
@@ -60,24 +18,6 @@ const terms = (x) =>
   tokens(x)
     .filter((w) => !stop.has(w))
     .map((w) => w.replace(/(ing|ed|s)$/, ''))
-const docs = samples.flat()
-const df = new Map()
-for (const doc of docs) for (const t of new Set(terms(doc))) df.set(t, (df.get(t) || 0) + 1)
-function vector(x) {
-  const v = new Map()
-  for (const t of terms(x)) if (df.has(t)) v.set(t, Math.log(1 + docs.length / df.get(t)))
-  const n = Math.hypot(...v.values()) || 1
-  v.forEach((z, k) => v.set(k, z / n))
-  return v
-}
-const refs = samples.map((group) => group.map(vector))
-function topic(x) {
-  const v = vector(x)
-  const ranks = refs.map((group) =>
-    Math.max(...group.map((a) => [...v].reduce((s, [k, w]) => s + w * (a.get(k) || 0), 0))),
-  )
-  return Math.max(...ranks) > 0.19 ? ranks.indexOf(Math.max(...ranks)) : -1
-}
 export const coaching = [
   [
     'Start with a shared interest',
@@ -124,30 +64,26 @@ export function advise(input, chosen = -1) {
       example: '',
     }
   if (
-    /\b(blocked|no contact|leave (me|her|him|them) alone|stop (texting|contacting)|said no|told me no|turns me down|turned me down|not interested|rejected|needs? space|friendzone|only friends|just friends|convince .*after|won.?t take no)\b/.test(
+    /\b(blocked|no contact|do not contact|dont contact|stop calling|stop messaging|dont text|not to text|no more messages|said (she|he|they) (doesnt|dont) want|wants? (some )?space|leave (me|her|him|them) alone|stop (texting|contacting)|said no|told me no|turns me down|turned me down|not interested|rejected|needs? space|friendzone|only friends|just friends|convince .*after|won.?t take no)\b/.test(
       q,
     )
   )
     chosen = 3
   else if (
-    /\b(left on read|hasnt replied|no reply|isnt responding|never replies|wont reply|not responding|hasnt responded|didnt reply|left me on read|unanswered|ghosted|not replying|no response|double text)\b/.test(
+    /\b(left on read|hasnt replied|no reply|isnt responding|never replies|wont reply|not responding|hasnt responded|havent responded|stopped texting|wont respond|didnt reply|left me on read|unanswered|ghosted|not replying|no response|double text)\b/.test(
       q,
     )
   )
     chosen = 1
-  else if (/\b(ask (her|them|him|someone) out|ask .*date|first date|second date)\b/.test(q)) chosen = 2
-  else if (
-    /\b(find a (gf|girlfriend|boyfriend|bf|partner)|meeting people|dating profile|meet new people)\b/.test(
-      q,
-    )
-  )
-    chosen = 0
-  if (chosen < 0) chosen = topic(input)
+  else if (chosen < 0) {
+    const prediction = classify(input)
+    if (prediction) return prediction
+  }
   if (chosen < 0)
     return {
       lesson: -1,
       title: 'Tell me a little more',
-      body: 'I couldn’t match that to a coaching topic. Choose a topic below or describe what happened and what you want to say next.',
+      body: 'I couldn’t match that to a coaching topic. Choose a topic above or describe what happened and what you want to say next.',
       example: '',
     }
   let [title, body, example] = coaching[chosen]
@@ -163,7 +99,7 @@ export function advise(input, chosen = -1) {
     example =
       'For plans you already made, “I’m sorting out tomorrow. If I don’t hear back by six, I’ll assume we’re rescheduling.”'
   }
-  if (chosen === 3 && /blocked|no contact|stop (texting|contacting)|leave .*alone/.test(q))
+  if (chosen === 3 && q)
     example =
       'Keep any thoughts in a private note. Don’t use another account or ask a friend to deliver a message.'
   if (chosen === 0 && q.includes('profile')) {

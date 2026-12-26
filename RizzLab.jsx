@@ -1,3 +1,4 @@
+import { nativeResponse } from './inference.mjs'
 import Timing from './Timing'
 import React, { useState, useEffect, useRef } from 'react'
 import {
@@ -269,13 +270,32 @@ function Coach({ go, report, ai, enabled, toggle }) {
     [chosen, select] = useState(-1),
     [err, error] = useState('')
   const response = useRef(null)
+  const [native, allowNative] = useState(false),
+    [available, ready] = useState(false),
+    [alt, swap] = useState(false)
+  useEffect(() => {
+    if (window.LanguageModel?.availability)
+      window.LanguageModel.availability()
+        .then((state) => ready(state === 'available'))
+        .catch(() => {})
+  }, [])
   useEffect(() => {
     if (tip) response.current?.scrollIntoView({ block: 'nearest' })
   }, [tip])
   async function ask(message) {
     error('')
     select(-1)
+    swap(false)
     let t = advise(message)
+    if (native && !enabled && t.lesson >= 0 && t.lesson !== 3 && t.intent !== 'silence') {
+      wait(true)
+      try {
+        t = { ...t, body: await nativeResponse(window.LanguageModel, message, t), localGen: true }
+      } catch {
+        error('Browser writing assistance was unavailable. Here’s the original guide.')
+      }
+      wait(false)
+    }
     if (enabled && t.lesson !== 3 && t.title !== 'Put your safety first') {
       wait(true)
       try {
@@ -285,6 +305,7 @@ function Coach({ go, report, ai, enabled, toggle }) {
           title: 'Your next move',
           body: x.response + ' ' + x.tip,
           example: x.example,
+          alternative: null,
           live: true,
         }
       } catch {
@@ -298,12 +319,21 @@ function Coach({ go, report, ai, enabled, toggle }) {
     <div className="narrow">
       <Head
         back={() => go('home')}
-        title="Coach"
+        title="AI Coach"
         image={3}
-        sub="Ask about dating or a relationship. Leave out names and private details."
+        sub="What’s going on? Ask about dating or a relationship. Leave out names and private details."
       />
       <div className="surface pad stack">
         {ai && <Choice enabled={enabled} toggle={toggle} />}
+        {available && !enabled && (
+          <div className="optin">
+            <label>
+              <input type="checkbox" checked={native} onChange={(e) => allowNative(e.target.checked)} />
+              Personalize the guide with browser AI
+            </label>
+            <p className="fine">Uses your browser’s installed language model. It may make mistakes.</p>
+          </div>
+        )}
         <Composer
           pending={pending}
           submit={ask}
@@ -328,6 +358,7 @@ function Coach({ go, report, ai, enabled, toggle }) {
               onClick={() => {
                 error('')
                 select(i)
+                swap(false)
                 set(advise('', i))
               }}
             >
@@ -342,14 +373,30 @@ function Coach({ go, report, ai, enabled, toggle }) {
           <div className="surface pad stack recommend">
             <div className="eyebrow">
               <Sparkles />
-              {tip.live ? 'GitHub Copilot' : 'On-device coach'}
+              {tip.live
+                ? 'GitHub Copilot'
+                : tip.localGen
+                  ? 'Browser AI'
+                  : tip.intent
+                    ? 'On-device AI'
+                    : 'Coach’s guide'}
             </div>
             <h2>{tip.title}</h2>
             <p>{tip.body}</p>
             {tip.example && (
               <div className="model">
                 <b>{tip.lesson === 3 ? 'Keep in mind' : 'For example'}</b>
-                <p>{tip.example}</p>
+                <p>{alt ? tip.alternative : tip.example}</p>
+                {tip.alternative && (
+                  <button
+                    className="inline"
+                    style={{ color: '#95f8e0', marginTop: 12 }}
+                    onClick={() => swap(!alt)}
+                  >
+                    <RotateCcw size={16} />
+                    {alt ? 'First example' : 'Another example'}
+                  </button>
+                )}
               </div>
             )}
             {tip.lesson >= 0 && (
@@ -388,7 +435,7 @@ function Coach({ go, report, ai, enabled, toggle }) {
       <p className="fine">
         {enabled
           ? 'Copilot may make mistakes. Topic buttons stay local.'
-          : 'On-device coaching matches your question to a short, prewritten guide.'}{' '}
+          : 'A small neural network runs on this device to match your question to one of 21 written guides. It can misread context.'}{' '}
         Advice is for adult conversation practice. It can’t predict how someone feels.
       </p>
     </div>
