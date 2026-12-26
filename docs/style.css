@@ -1449,3 +1449,77 @@ label.optin input {
 .timing .filters {
   margin-bottom: 0;
 }
+
+.ai-settings {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  background: #201e30;
+  border: 1px solid #3a3551;
+  min-width: 0;
+}
+.stack .ai-settings {
+  margin-bottom: 0;
+}
+.ai-settings .ai-heading,
+.invite summary,
+.pass-info {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #88ecd7;
+  font-size: 14px;
+  font-weight: 700;
+}
+.ai-settings .optin,
+.ai-settings p.fine {
+  margin: 0;
+}
+.ai-settings input[type='checkbox'] {
+  flex-shrink: 0;
+}
+.ai-settings .optin,
+.invite form {
+  display: grid;
+  gap: 8px;
+}
+.ai-settings p.fine {
+  line-height: 1.48;
+  font-size: 14px;
+}
+.pass-info {
+  justify-content: space-between;
+  color: #d2c7ef;
+}
+.invite summary {
+  cursor: pointer;
+  color: #d4bfff;
+  width: fit-content;
+  list-style: none;
+  min-height: 26px;
+}
+.invite summary::-webkit-details-marker {
+  display: none;
+}
+.invite summary::after {
+  content: '+';
+  font-size: 17px;
+}
+.invite[open] summary::after {
+  content: '−';
+}
+.invite .fine a {
+  display: inline;
+}
+.invite[open] summary {
+  margin-bottom: 6px;
+}
+.invite form label {
+  font-size: 14px;
+}
+.invite form input {
+  font-size: 16px;
+}
