@@ -10,12 +10,15 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.mjs",
-    "test": "node --test tests.mjs"
+    "test": "node --test tests.mjs invites-test.mjs",
+    "host": "node host.mjs",
+    "test:sdk": "node --test sdk-test.mjs"
   },
   "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.16",
+    "lucide-react": "1.31.0",
     "react": "19.2.6",
-    "react-dom": "19.2.6",
-    "lucide-react": "1.31.0"
+    "react-dom": "19.2.6"
   },
   "devDependencies": {
     "esbuild": "0.28.0"

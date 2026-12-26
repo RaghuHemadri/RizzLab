@@ -316,3 +316,58 @@ test('optional browser writing assistant closes its session after a response', a
   assert.equal(await nativeResponse(api, 'help', { body: 'Listen.' }), 'Try asking one short question.')
   assert.equal(closed, true)
 })
+
+import { browserState, prepareBrowser, nativePractice, fixedGuide } from './inference.mjs'
+test('browser generation requires explicit setup and cleans up sessions on success and failure', async () => {
+  let downloads = 0,
+    closed = 0,
+    progress = -1
+  const api = {
+    availability: async () => 'downloadable',
+    create: async (opts) => {
+      if (opts.monitor) {
+        downloads++
+        opts.monitor({
+          addEventListener: (kind, cb) => {
+            assert.equal(kind, 'downloadprogress')
+            cb({ loaded: 0.51 })
+          },
+        })
+      }
+      return {
+        destroy: () => closed++,
+        prompt: async () =>
+          JSON.stringify({ response: 'I like tea.', tip: 'Be specific.', example: 'Tea on Friday?' }),
+      }
+    },
+  }
+  assert.equal(await browserState(null), 'unavailable')
+  assert.equal(await browserState(api), 'downloadable')
+  assert.equal(downloads, 0)
+  await prepareBrowser(api, new AbortController().signal, (x) => (progress = x))
+  assert.equal(progress, 51)
+  assert.equal(downloads, 1)
+  assert.equal(closed, 1)
+  assert.equal((await nativePractice(api, scenes[0], { message: 'Coffee?' })).response, 'I like tea.')
+  assert.equal(closed, 2)
+  const bad = { create: async () => ({ prompt: async () => '{bad', destroy: () => closed++ }) }
+  await assert.rejects(nativePractice(bad, scenes[0], { message: 'Hi' }))
+  assert.equal(closed, 3)
+  for (const line of [
+    'She asked for space',
+    'They blocked me. How can I meet again?',
+    'He left me on read',
+    'She threatened me yesterday',
+  ]) {
+    assert.equal(fixedGuide(advise(line)), true, line)
+  }
+})
+test('no server SDK or credential configuration ships to visitors', () => {
+  for (const filename of readdirSync('docs').filter((f) => /\.(html|js|css|webmanifest)$/.test(f))) {
+    assert.doesNotMatch(
+      read('docs/' + filename),
+      /COPILOT_GITHUB_TOKEN|RIZZLAB_COPILOT|@microsoft\/copilot-sdk|github_pat_[a-zA-Z0-9_]{30,}|TEST_ONLY_SECRET|node:child_process/,
+    )
+  }
+  assert.match(read('docs/bundle.js'), /Have a Copilot invite/)
+})

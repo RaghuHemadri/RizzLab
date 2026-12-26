@@ -1,4 +1,5 @@
-import { nativeResponse } from './inference.mjs'
+import { fixedGuide, nativeResponse } from './inference.mjs'
+import { AIControls, useCoaching } from './AIControls'
 import Timing from './Timing'
 import React, { useState, useEffect, useRef } from 'react'
 import {
@@ -29,20 +30,7 @@ import {
   WifiOff,
   Gamepad2,
 } from 'lucide-react'
-import {
-  api,
-  Logo,
-  PaperLink,
-  LessonGrid,
-  icon,
-  src,
-  Head,
-  saved,
-  store,
-  Bars,
-  Back,
-  ErrorText,
-} from './shared'
+import { Logo, PaperLink, LessonGrid, icon, src, Head, saved, store, Bars, Back, ErrorText } from './shared'
 import { scenes, lessons, modes, descriptions, dayNum, todayScene, testIds, skills } from './content.mjs'
 import { stats, recap, advise, parseBattle } from './engine.mjs'
 import { Session, Composer, Results } from './Solo'
@@ -204,7 +192,7 @@ function Lesson({ go, n, start }) {
     </div>
   )
 }
-function Sim({ go, start, ai, enabled, toggle }) {
+function Sim({ go, start, ai }) {
   const [filter, set] = useState(-1)
   return (
     <>
@@ -215,7 +203,7 @@ function Sim({ go, start, ai, enabled, toggle }) {
         image={2}
         sub="Pick a scene. Reply in your own words for up to three turns, then get feedback."
       />
-      {ai && <Choice enabled={enabled} toggle={toggle} />}
+      <AIControls ai={ai} />
       <div className="filters">
         {['All scenes', ...lessons.map((l) => l.category)].map((s, i) => (
           <button key={s} className={filter === i - 1 ? 'selected' : ''} onClick={() => set(i - 1)}>
@@ -243,42 +231,24 @@ function Sim({ go, start, ai, enabled, toggle }) {
       </div>
       <p className="fine">
         All characters are fictional adults. A clear boundary ends the scene.{' '}
-        {enabled
-          ? 'Copilot generates responses when available.'
-          : 'On-device scenes use scripted follow-ups.'}
+        {ai.copilot
+          ? 'Copilot generates replies when available.'
+          : ai.native
+            ? 'Your browser generates replies when available.'
+            : 'Free scenes use scripted follow-ups.'}
       </p>
     </>
   )
 }
-function Choice({ enabled, toggle }) {
-  return (
-    <div className="optin">
-      <label>
-        <input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} />
-        Use GitHub Copilot
-      </label>
-      <p className="fine">
-        Sends Coach and Simulator messages to the server and GitHub for this visit. Usage may count toward
-        the host’s plan. Keep personal details out.
-      </p>
-    </div>
-  )
-}
-function Coach({ go, report, ai, enabled, toggle }) {
+function Coach({ go, report, ai }) {
+  const enabled = ai.copilot,
+    native = ai.native
   const [tip, set] = useState(null),
     [pending, wait] = useState(false),
     [chosen, select] = useState(-1),
     [err, error] = useState('')
   const response = useRef(null)
-  const [native, allowNative] = useState(false),
-    [available, ready] = useState(false),
-    [alt, swap] = useState(false)
-  useEffect(() => {
-    if (window.LanguageModel?.availability)
-      window.LanguageModel.availability()
-        .then((state) => ready(state === 'available'))
-        .catch(() => {})
-  }, [])
+  const [alt, swap] = useState(false)
   useEffect(() => {
     if (tip) response.current?.scrollIntoView({ block: 'nearest' })
   }, [tip])
@@ -287,19 +257,24 @@ function Coach({ go, report, ai, enabled, toggle }) {
     select(-1)
     swap(false)
     let t = advise(message)
-    if (native && !enabled && t.lesson >= 0 && t.lesson !== 3 && t.intent !== 'silence') {
+    if (native && !fixedGuide(t)) {
       wait(true)
       try {
-        t = { ...t, body: await nativeResponse(window.LanguageModel, message, t), localGen: true }
+        t = {
+          ...t,
+          title: 'Your next move',
+          body: await nativeResponse(window.LanguageModel, message, t),
+          localGen: true,
+        }
       } catch {
         error('Browser writing assistance was unavailable. Here’s the original guide.')
       }
       wait(false)
     }
-    if (enabled && t.lesson !== 3 && t.title !== 'Put your safety first') {
+    if (enabled && !fixedGuide(t)) {
       wait(true)
       try {
-        const x = await api('coach', { kind: 'coach', message })
+        const x = await ai.generate({ kind: 'coach', message })
         t = {
           ...t,
           title: 'Your next move',
@@ -324,16 +299,7 @@ function Coach({ go, report, ai, enabled, toggle }) {
         sub="What’s going on? Ask about dating or a relationship. Leave out names and private details."
       />
       <div className="surface pad stack">
-        {ai && <Choice enabled={enabled} toggle={toggle} />}
-        {available && !enabled && (
-          <div className="optin">
-            <label>
-              <input type="checkbox" checked={native} onChange={(e) => allowNative(e.target.checked)} />
-              Personalize the guide with browser AI
-            </label>
-            <p className="fine">Uses your browser’s installed language model. It may make mistakes.</p>
-          </div>
-        )}
+        <AIControls ai={ai} disabled={pending} />
         <Composer
           pending={pending}
           submit={ask}
@@ -378,8 +344,8 @@ function Coach({ go, report, ai, enabled, toggle }) {
                 : tip.localGen
                   ? 'Browser AI'
                   : tip.intent
-                    ? 'On-device AI'
-                    : 'Coach’s guide'}
+                    ? 'AI-matched guide'
+                    : 'On-device guide'}
             </div>
             <h2>{tip.title}</h2>
             <p>{tip.body}</p>
@@ -433,8 +399,8 @@ function Coach({ go, report, ai, enabled, toggle }) {
       </div>
       <Timing />
       <p className="fine">
-        {enabled
-          ? 'Copilot may make mistakes. Topic buttons stay local.'
+        {enabled || native
+          ? 'Generated replies can make mistakes. Topic buttons and safety guidance stay local.'
           : 'A small neural network runs on this device to match your question to one of 21 written guides. It can misread context.'}{' '}
         Advice is for adult conversation practice. It can’t predict how someone feels.
       </p>
@@ -694,10 +660,10 @@ export default function RizzLab({ server = false }) {
     [modal, show] = useState(''),
     [now, time] = useState(20812 * 86400000)
   const [cap, update] = useState({ online: false, auth: false, ai: false }),
-    [enabled, toggle] = useState(false),
     [install, setPrompt] = useState(null),
     [offline, off] = useState(false),
     [lost, failed] = useState(false)
+  const ai = useCoaching(cap, server, offline, now)
   const [nonce, restart] = useState(0)
   const { page, data } = route
   const report = stats(log, now),
@@ -753,6 +719,7 @@ export default function RizzLab({ server = false }) {
       if (duel || room) setRoute({ page: 'battle', data: { duel, room: room?.[1] } })
       else if (single && scenes[+single[1]])
         setRoute({ page: 'session', data: { name: 'Friend challenge', ids: [+single[1]] } })
+      else if (h === 'coach') setRoute({ page: 'coach' })
       else setRoute({ page: 'home' })
       restart((x) => x + 1)
       window.scrollTo(0, 0)
@@ -800,13 +767,12 @@ export default function RizzLab({ server = false }) {
     complete,
     test,
     about,
-    ai: cap.ai && !offline,
-    enabled: cap.ai && enabled && !offline,
-    toggle,
+    ai,
   }
   const active = ['sim', 'academy', 'lesson'].includes(page) ? 'practice' : page
   const clear = () => {
     setLog([])
+    ai.forget()
     rename('')
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith('rl-v1-')) localStorage.removeItem(k)
@@ -880,12 +846,7 @@ export default function RizzLab({ server = false }) {
         ) : page === 'sim' ? (
           <Sim {...props} />
         ) : page === 'session' ? (
-          <Session
-            plan={data}
-            quit={() => go(data.sim ? 'sim' : 'home')}
-            finish={finish}
-            online={props.enabled}
-          />
+          <Session plan={data} quit={() => go(data.sim ? 'sim' : 'home')} finish={finish} ai={ai} />
         ) : page === 'result' ? (
           <Results {...props} result={data} />
         ) : page === 'coach' ? (

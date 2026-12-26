@@ -12,8 +12,9 @@ import {
   Zap,
 } from 'lucide-react'
 import { scenes, skills, lessons, testIds, todayScene, dayNum } from './content.mjs'
-import { grade, recap, focus } from './engine.mjs'
-import { api, src, ErrorText, Bars, Score, ShareLink, ShareScore, titleFor, Back } from './shared'
+import { grade, recap, focus, advise } from './engine.mjs'
+import { fixedGuide, nativePractice } from './inference.mjs'
+import { src, ErrorText, Bars, Score, ShareLink, ShareScore, titleFor, Back } from './shared'
 export function Feedback({ r, open = false }) {
   return (
     <details open={open} className="feedback">
@@ -25,6 +26,7 @@ export function Feedback({ r, open = false }) {
         {r.prompt && <p>{r.prompt}</p>}
         {r.reply && <blockquote>{r.reply}</blockquote>}
         <p>{r.praise}</p>
+        {r.enhanced && <small>Suggestions by {r.enhanced} · Score by the game rubric</small>}
         <div className="idea">
           <Lightbulb />
           <div>
@@ -156,7 +158,9 @@ const followups = [
   ],
 ]
 
-export function Session({ plan, quit, finish, online = false }) {
+export function Session({ plan, quit, finish, ai }) {
+  const online = !!ai?.copilot,
+    native = !!ai?.native
   const [rounds, setRounds] = useState([]),
     [pending, setPending] = useState(false),
     [warning, setWarning] = useState(''),
@@ -185,22 +189,23 @@ export function Session({ plan, quit, finish, online = false }) {
       if (r.score < 70 && !r.stop)
         r.tip = 'Respond to the most recent message. Pick one concrete detail and show you heard it.'
     }
-    if (sim && online && !r.stop) {
+    if (sim && (online || native) && !r.stop && !fixedGuide(advise(value))) {
       setPending(true)
       try {
-        const extra = await api('coach', {
+        const data = {
           kind: 'practice',
           id,
           message: value,
           prior: rounds.map((a) => a.prompt + ' / ' + a.reply).join(' | ') + ' | ' + prompt,
-        })
+        }
+        const extra = online ? await ai.generate(data) : await nativePractice(window.LanguageModel, s, data)
         r.tip = extra.tip
         r.follow = extra.response
         r.example = extra.example
-        r.enhanced = true
+        r.enhanced = online ? 'GitHub Copilot' : 'Browser AI'
       } catch {
         r.localFallback = true
-        setWarning('Online coach unavailable. Continued with on-device feedback.')
+        setWarning('Generation was unavailable. Using the free scene and tips.')
       }
       setPending(false)
     }
@@ -280,8 +285,12 @@ export function Session({ plan, quit, finish, online = false }) {
         {plan.remote
           ? 'All three replies are scored on the server. Other players see scores only.'
           : sim && online
-            ? 'Online practice sends your text to the AI service.'
-            : 'Replies stay on this device. Only your results are saved.'}
+            ? 'Copilot practice sends the conversation to the host and GitHub.'
+            : sim && native
+              ? 'Your browser generates replies on this device.'
+              : sim
+                ? 'Scripted scene · Your replies stay on this device.'
+                : 'Replies stay on this device. Only your results are saved.'}
       </p>
     </div>
   )
@@ -298,7 +307,7 @@ export function Results({ result, go, start, about }) {
         <Score score={summary.score} label={plan.name} />
         {rounds.some((x) => x.localFallback) && (
           <p className="fine">
-            The online coach was unavailable for part of this session. Local feedback was used.
+            Some turns used the free scene and tips because generation was unavailable.
           </p>
         )}
         <Bars values={summary.points} />

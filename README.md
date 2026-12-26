@@ -1,6 +1,6 @@
 # RizzLab
 
-[Play RizzLab](https://raghuhemadri.github.io/RizzLab/) · [Paper and model notes](docs/paper.html) · [Original post by @blackboardguy](https://vt.tiktok.com/ZSgCkGa64/)
+[Play RizzLab](https://raghuhemadri.github.io/RizzLab/) · [AI Coach and private invitations](https://rizzlab.leftbamboo35.chatgpt.site/#coach) · [Paper and model notes](docs/paper.html) · [Original post by @blackboardguy](https://vt.tiktok.com/ZSgCkGa64/)
 
 Practice a conversation, try a different reply and see what changes. RizzLab is an English-language dating and relationship game for adults. All the people in the practice scenes are fictional.
 
@@ -29,7 +29,7 @@ The app checks observable wording in a reply. Each of listening, warmth, clarity
 
 ## Run and test
 
-Use Node.js 24 LTS, or 22.13+ with built-in SQLite. The prebuilt app, server and test suite have no separate runtime installation step.
+Use Node.js 24 LTS, or 22.13+ with built-in SQLite. The prebuilt app, basic server and core tests run without any npm installation. Use npm ci for rebuilding and the optional SDK.
 
 ```sh
 npm test
@@ -44,29 +44,49 @@ To edit and rebuild the client, use `npm ci`, then `npm run build` and `npm test
 
 The default AI Coach works without an account, model download or API key. A small neural network picks one of 21 written coaching guides. It uses 1,466 text features, 48 hidden units and 8-bit weights. Feedback comes from the selected guide. The general-purpose scoring rubric is separate and deterministic.
 
-The training set is 335 original examples in [topics.mjs](topics.mjs). [train.py](train.py) reproduces the bundled model using Python, NumPy, scikit-learn 1.8 and Node. Retraining is optional. After retraining run the client build. [inference.mjs](inference.mjs) performs local inference. Clear boundary rules override the model, and low-confidence inputs prompt clarification. On compatible browsers with a local LanguageModel already installed, a separate opt-in can adapt the wording with the browser’s own generative model.
+The training set is 335 original examples in [topics.mjs](topics.mjs). [train.py](train.py) reproduces the bundled model using Python, NumPy, scikit-learn 1.8 and Node. Retraining is optional. After retraining run the client build. [inference.mjs](inference.mjs) performs local inference. Clear boundary rules override the model, and low-confidence inputs prompt clarification. On supported desktops, open Coach or Simulator. Select **Set up browser AI** if a download is needed. **Generate replies on this device** enables local language generation in those modes. Setup can require several GB. Nothing is downloaded until you choose setup. Chrome uses [Gemini Nano](https://developer.chrome.com/docs/ai/prompt-api). If the browser has no compatible model, free play still works with the bundled classifier, written suggestions and scripted conversations.
 
 ## Optional multiplayer server
 
 For a small group, put `npm start` behind an HTTPS reverse proxy on the same host. Pass the original Host header, serve at the origin root, and set `RIZZLAB_ORIGIN` to the exact external origin, for example `https://play.example.org`. Route both static files and `/api/` to this server. The process listens on loopback at `PORT` (default 3000). Set `RIZZLAB_DB` to a persistent writable SQLite path outside the web root. Keep one Node instance. Add your own access control, abuse limits and moderation before running an open public match service. Nicknames and cookie identities are intended for casual play. Clearing cookies loses access to that player identity.
 
-## Optional private GitHub Copilot coaching
+## Inviting friends to use GitHub Copilot
 
-The local guide always works without a token. Live coaching is opt-in for a private loopback server. A GitHub Pages deployment cannot run Copilot or hide a token. A configured public server disables the personal coach. Do not forward the private local endpoint to other people.
+The [hosted Coach](https://rizzlab.leftbamboo35.chatgpt.site/#coach) accepts private RizzLab passes. Its free mode is available to everyone. Public play never invokes your Copilot account. For sponsored coaching, a trusted computer runs the official [Copilot SDK](https://github.com/microsoft/copilot-sdk) v2 for Node. Keep this computer awake and connected while guests play. It makes outbound HTTPS requests only. No inbound port, public IP, hosting account or OpenAI API key is needed.
 
-1. Install the official [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli) on the server. Verify `copilot --version` succeeds. Use an account entitled to Copilot CLI. The CLI options were checked with 1.0.129.
-2. Create a new user-owned **fine-grained** personal access token with **Copilot Requests** permission. Follow the [GitHub authentication guide](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference). Keep credentials out of chat, source files, browser settings and commits.
-3. Use the host’s secret manager or an interactive shell to set `COPILOT_GITHUB_TOKEN`. Set `RIZZLAB_COPILOT=1`, leave `RIZZLAB_ORIGIN` unset and restart the server. For example, in Bash on a private machine with the CLI on PATH, run these commands separately.
+### For the host
 
-```bash
-read -rsp 'Fresh Copilot token ' COPILOT_GITHUB_TOKEN
-export COPILOT_GITHUB_TOKEN
-RIZZLAB_COPILOT=1 npm start
-# After stopping the local server
-unset COPILOT_GITHUB_TOKEN
+1. Install Node.js 24 LTS. Open a terminal in the folder with `package.json`. Run `npm ci` once, then `npm run test:sdk`. This test uses the real SDK with a local simulated model. It uses no Copilot credits.
+2. Check that your Copilot plan and any organization policy permit your intended use. Review your [GitHub billing and budgets](https://github.com/settings/billing). Use a spending limit that stops paid usage if you want to avoid overages. The app counts attempts. GitHub determines credit consumption and any charges.
+3. Use a [fresh fine-grained token](https://github.com/settings/personal-access-tokens) with just the account-level **Copilot Requests** permission and a short expiration. No repository write permission is needed. [GitHub authentication reference](https://docs.github.com/en/copilot/how-tos/copilot-sdk/auth/authenticate). Revoke any token previously pasted into chat or code.
+4. Run the following command for **two passes with five requests each**. Use one yourself and give one to a friend, or invite two friends.
+
+```sh
+npm run host -- 2 5
 ```
 
-4. Turn on **Use GitHub Copilot** in Coach or Simulator. Requests may use plan allowances or incur charges. The server passes message text and scenario context to GitHub. It disables tools, uses an isolated temporary folder and deletes that folder after each request. Invalid responses and timeouts fall back to on-device guidance. Scores always use the same local rules. The automated test uses a mock provider.
+5. Enter the GitHub token only at the hidden local prompt. It stays with the SDK host and is used to authenticate to GitHub. A local secret manager can supply `COPILOT_GITHUB_TOKEN` instead. Never type the token into RizzLab, include it in a URL, pass it as a command-line argument, or paste it into a chat. No token goes into the public site.
+6. After the SDK checks model access, the terminal shows the Coach link and separate codes beginning with `RL-`. Send each person just the link and **one** private pass. Keep the terminal open. Press **Ctrl+C** to invalidate every pass from this run. A request already underway may still be billed.
+
+With no arguments, `npm run host` issues one pass for five attempts. The first argument allows 1–6 passes and the second 1–10 requests per pass. All expire one hour from issuance. Reloading the client or restarting a browser does not reset the quota. A stopped host never reissues old passes. One Coach question or one Simulator turn can use one attempt. A failed provider call can consume an attempt. Joining, topic buttons, scores, Battles and local safety guidance do not call Copilot.
+
+### For the guest
+
+Open the [hosted Coach](https://rizzlab.leftbamboo35.chatgpt.site/#coach) and choose **Have a Copilot invite?** Sign in with ChatGPT and enter the pass. The first signed-in account to claim a pass keeps it. Check the remaining request count before practicing. **Use GitHub Copilot** controls the Coach and Simulator together. Turn it off for local mode. **Forget pass** clears it from memory, as does refreshing the page. Re-enter it on the same account if needed. Only accept a pass from someone you trust.
+
+### Where the messages go
+
+The hosted app relays encrypted packets between the guest and the host computer. The invite supplies the material for a temporary Web Crypto AES-GCM key. A separate host-only credential controls which requests the host can collect. The relay uses a pseudonymous site account ID, an inbox identifier, timing data and encrypted packets. It clears a reply on pickup. Uncollected packets stop being retrievable after a minute. Expired inboxes are removed on subsequent queues. The guest's invitation stays out of URLs and browser storage. The host, GitHub and its model provider can process the text. Avoid names and identifying details. Use fictional examples.
+
+The host assigns a fresh Copilot runtime and temporary folder to each request, disables automatic credential discovery and tools, denies permission requests, validates plain-text fields and removes the temporary folder on normal cleanup. GitHub login credentials never enter the model prompt. The guest cannot pick the model, change the system instructions or set their own score. This is a limited, opt-in group feature. For large deployments, consider [per-user GitHub authorization](https://docs.github.com/en/copilot/how-tos/copilot-sdk/setup/github-oauth).
+
+### Private local coaching
+
+For personal use without the relay, run `npm ci` and start the Node server with `RIZZLAB_COPILOT=1` and a secret manager providing `COPILOT_GITHUB_TOKEN`. Leave `RIZZLAB_ORIGIN` unset. Open [localhost](http://127.0.0.1:3000/) and opt in from Coach or Simulator. Never expose this local endpoint with port forwarding. A configured public Node origin disables this route. The guest quota applies only to invitation mode.
+
+### Deployment notes
+
+GitHub Pages hosts the free PWA. Its invitation link opens the hosted Coach. The separate signed-in relay runs on the hosted site. [relay.mjs](relay.mjs) and [relay.sql](relay.sql) contain the handler and schema. A standalone copy uses this same hosted relay. Independent deployments need a verified server-side guest identity, D1 and an updated site address in [AIControls.jsx](AIControls.jsx) and [host.mjs](host.mjs). Never accept guest identities from a client-controlled field.
 
 ## Privacy and limitations
 
